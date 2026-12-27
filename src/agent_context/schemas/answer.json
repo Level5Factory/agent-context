@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer of agent-context pack",
+  "type": "object",
+  "required": ["v", "budget", "text", "size", "complete", "given", "out", "ended", "problems", "seen"],
+  "properties": {
+    "v": {"const": 1, "description": "The version of this form."},
+    "budget": {"type": "integer", "minimum": 1},
+    "text": {
+      "type": "string",
+      "description": "Give it to the model as it is: the first one at the start of the prompt, each later one in the newest message. Empty if there is nothing new to say."
+    },
+    "size": {"type": "integer", "minimum": 0, "description": "Of the text, in tokens."},
+    "complete": {
+      "type": "boolean",
+      "description": "Whether the agent now has all that it must have, and knows what holds no more. If not, don't let it go on."
+    },
+    "given": {"type": "array", "items": {"$ref": "#/$defs/key"}, "description": "The pieces in the text."},
+    "out": {
+      "type": "array",
+      "description": "Each piece that is not in the text, and why.",
+      "items": {
+        "type": "object",
+        "required": ["source", "id", "why", "must", "same_as"],
+        "properties": {
+          "source": {"type": "string"},
+          "id": {"type": "string"},
+          "why": {"enum": ["no room", "given before", "same text"]},
+          "must": {"type": "boolean"},
+          "same_as": {"type": "string", "description": "The piece with the same text that the agent has, if that is why."}
+        }
+      }
+    },
+    "ended": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/key"},
+      "description": "What the agent was given before, and is told in this text that it holds no more. If there was no room for all names, the others come in the next text."
+    },
+    "problems": {
+      "type": "object",
+      "additionalProperties": {"type": "string"},
+      "description": "By source: why it could not look, or not everywhere."
+    },
+    "seen": {
+      "type": "object",
+      "additionalProperties": {"type": "string"},
+      "description": "What the agent has after this text. If it gets the text, give this back with the next request and don't change it. If not, throw both away."
+    }
+  },
+  "$defs": {"key": {"type": "string", "pattern": "^[^/]+/", "description": "The source, a slash, and the id of the piece."}}
+}

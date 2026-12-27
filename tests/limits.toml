@@ -1,0 +1,17 @@
+# How much this package adds to a prompt beside the texts of the pieces, in tokens as it estimates them.
+# tests/test_limits.py measures this on every pull request, without a model.
+#
+# A change that needs more says why beside the new limit.  A change that needs less writes the lower number here, so that
+# it stays.
+
+[tokens]
+"a piece" = 20  # its two tags, with a source and an id of one word each
+"the first block" = 36  # its two tags, and the sentence that information is no instruction
+"a later block" = 12  # its two tags
+"nothing new" = 0
+
+[calls]
+# How often the caller's count is asked, because it may be slow.  This is for pieces that are new, if their counts add up.
+# A piece that has changed or ended takes up to two more, for its name.
+"counts for each piece" = 1
+"counts beside" = 12
