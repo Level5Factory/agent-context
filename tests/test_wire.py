@@ -62,7 +62,7 @@ def test_the_text_of_an_episode_depends_on_the_question() -> None:
     ("text", "says"),
     [
         ("", "not JSON"),
-        ("[" * 200_000, "not JSON|brackets"),
+        pytest.param("[" * 200_000, "not JSON|brackets", id="many brackets"),  # Windows takes no name as long as that
         ("[]", "an object"),
         ("{}", "needs `budget`"),
         ('{"budget": 1}', "needs `sources`"),
