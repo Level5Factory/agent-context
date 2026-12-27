@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-context"
+dynamic = ["version"]
+description = "Packs what an AI agent's model reads next, from any source and within a size, for any vendor's model."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-*"]
+dependencies = []
+
+[project.scripts]
+agent-context = "agent_context.cli:main"
+
+[project.urls]
+Source = "https://github.com/Level5Factory/agent-context"
+
+[tool.setuptools.dynamic]
+version = { attr = "agent_context.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+agent_context = ["py.typed", "schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]  # what only the experiments need
+module = ["agent_memory.*", "prompteng.*", "tokenizers"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

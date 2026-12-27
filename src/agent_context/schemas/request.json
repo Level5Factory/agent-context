@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Request to agent-context pack",
+  "type": "object",
+  "required": ["budget", "sources"],
+  "additionalProperties": false,
+  "properties": {
+    "budget": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The most tokens that this one text may take, as `agent-context size` counts."
+    },
+    "sources": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/source"},
+      "description": "In the order in which they are to be read. Each has a name of its own."
+    },
+    "seen": {
+      "type": "object",
+      "additionalProperties": {"type": "string"},
+      "description": "`seen` that came with the last text that this agent got. Leave it out for a new agent, and after its conversation was cut or summarized."
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^\\S+$"
+    },
+    "source": {
+      "type": "object",
+      "required": ["name"],
+      "anyOf": [{"required": ["pieces"]}, {"required": ["answer"]}, {"required": ["problem"], "properties": {"problem": {"minLength": 1}}}],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name",
+          "type": "string",
+          "pattern": "^[^/]+$",
+          "description": "No space and no slash. Keep it the same from call to call."
+        },
+        "pieces": {"type": "array", "items": {"$ref": "#/$defs/piece"}},
+        "answer": {
+          "type": "object",
+          "description": "In place of `pieces`, `problem` and `left_out`: what another tool answered, with one list of `items` or `entries`. Each has a `text`, and an `id` in it or in its `entry`. Nothing else in it is read, so what must come goes into `pieces`. An `entry` of the `type` `Episode` can show another part of itself each time, so a mark of the text is added to its id."
+        },
+        "problem": {"type": "string", "description": "Why the source could not look, or not everywhere."},
+        "left_out": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999999999,
+          "description": "How many more the source had, and did not give."
+        },
+        "rules": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the agent has to follow what the pieces say. If not, they are information."
+        },
+        "share": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1,
+          "description": "Its share of the room, compared with the other sources. It decides whose turn it is, and is no upper limit: one long piece can take more."
+        },
+        "best": {
+          "enum": ["first", "last"],
+          "default": "first",
+          "description": "The end of the list where the most useful pieces are."
+        },
+        "whole": {
+          "type": "boolean",
+          "default": false,
+          "description": "These are all that hold now, so what the agent was given from this source before and is not here holds no more. Without effect if there is also a `problem`, or a `left_out` above 0."
+        }
+      }
+    },
+    "piece": {
+      "type": "object",
+      "required": ["id", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/name",
+          "description": "What its source calls it, without spaces. It occurs once in its source. The same id in a later request with another text means that the text changed."
+        },
+        "text": {"type": "string", "pattern": "\\S", "description": "It goes in whole, or not at all."},
+        "must": {"type": "boolean", "default": false, "description": "The work goes wrong without it."}
+      }
+    }
+  }
+}

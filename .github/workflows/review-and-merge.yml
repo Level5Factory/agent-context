@@ -1,0 +1,33 @@
+# Claude reviews each pull request, and it merges once the review and all checks pass.
+name: review and merge
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+# No concurrency group here: the workflow that this calls has one, and the same group twice would cancel both.
+jobs:
+  call:
+    permissions:
+      contents: write
+      issues: write # so that the merge closes the issues that it names
+      pull-requests: write
+      actions: read
+      checks: read
+      statuses: read
+    uses: Level5Factory/agent-infrastructure-operations/.github/workflows/review-and-merge.yml@b7939887b0472f091ec46387b5cd7950db55fef1
+    with:
+      checks: |
+        build: checks / build
+        types: checks / types
+        tests: tests
+        lint: checks / lint
+        secrets: checks / secrets
+        security: checks / security
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }} # words that no review may show in public
