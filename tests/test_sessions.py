@@ -40,11 +40,12 @@ def explore(pack: Callable[..., Any]) -> tuple[int, int]:
     """Every step from every state that can be reached, in a session of any length."""
     start: tuple[dict[str, str], Agent] = ({}, Agent())
     waiting, known, steps = [start], {_state(*start)}, 0
+    count = functools.cache(estimate)  # the same few texts come all the time
     while waiting:
         seen, before = waiting.pop()
         for sources, budget in small_world():
             agent = replace(before, beliefs=dict(before.beliefs))
-            packed = step(pack, agent, sources, budget, seen, estimate)
+            packed = step(pack, agent, sources, budget, seen, count)
             steps += 1
             if (state := _state(packed.seen, agent)) not in known:
                 known.add(state)
@@ -54,7 +55,7 @@ def explore(pack: Callable[..., Any]) -> tuple[int, int]:
 
 def _state(seen: Mapping[str, str], agent: Agent) -> tuple[Any, ...]:
     """Without the order in which the agent learned what it knows, which only decides which names come first."""
-    return tuple(sorted(seen.items())), tuple(sorted(agent.beliefs.items())), agent.knows, agent.more
+    return tuple(sorted(seen.items())), tuple(sorted(agent.beliefs.items())), agent.knows, agent.more, agent.late
 
 
 def test_every_session_in_a_small_world() -> None:
@@ -130,9 +131,14 @@ FAULTS = {
     "an old text still counts as known": ("if key not in changed}", "}"),
     "what is gone is not told": ("yield from (key for key in has if", "yield from (key for key in () if"),
     "it says that it told what it did not": (
-        "told = text.ended(picked, kept)",
-        "told = text.ended(picked, range(text.notes))",
+        "told, ended = text.ended(picked, kept)",
+        "told, ended = text.ended(picked, range(text.notes))",
     ),
+    "what it did not tell is forgotten": (
+        "has |= {key: _LATE + has[key] for key in ended}",
+        "has = {key: has[key] for key in has if key not in ended} | dict.fromkeys(told, '')",
+    ),
+    "what it did not tell holds again": ("*(late - now)}", "}"),
     "what must come is not missed": ("and not any(each.must", "or not any(each.must"),
     "a text can close its tag": ("if mark not in used)", "if mark not in ())"),
     "a text can close its tag in capitals": ('r"(?i)<', 'r"<'),
@@ -149,19 +155,23 @@ FAULTS = {
     "the budget is only a wish": ("<= self._budget", "<= self._budget + 5"),
     "a change is not marked": ('now="changed"', ""),
     "a kind can change in silence": ("return (_RULE if rules else _INFO) + ", 'return "r" + '),
-    "one long piece keeps out all that must come": ("for wish in needed:", "for wish in ():"),
-    "one long piece keeps out what must come after it": (
-        "text.fits([*picked, wish], ()):",
-        "text.fits(needed[: needed.index(wish) + 1], ()):",
+    "one long piece keeps out all that must come": (
+        "[[wish for wish in wanted if wish.mark in must]]",
+        "[[wish for wish in wanted if wish.mark in must][:1]]",
     ),
     "a rule that must come waits its turn as information": (
         "for mark in (wish.mark, wish.as_rule)}",
         "for mark in (wish.mark,)}",
     ),
-    "room is left while something fits": ("while waiting:", "for _ in range(1):"),
-    "a piece is left out to say that there is more": ("elif text.last in notes and picked == needed:", "elif ():"),
-    "a changed piece pays for its name twice": ("sizes[key] -= text.size", "sizes[key] -= 0 * text.size"),
-    "a rule is left out for a sentence that nobody needs": ("if sources[wish.source].rules]", "if ()]"),
+    "room is left while something fits": (
+        "had[at] += sizes[at][place]\n",
+        "had[at] += sizes[at][place]\n        return picked\n",
+    ),
+    "a piece is left out to say that there is more": ("if picked == needed and text.last in notes:", "if ():"),
+    "more is not said, though there is room": ("text.fitting(needed)", "text.fitting(needed) - {text.last}"),
+    "a changed piece pays for its name twice": ("- saved.get(wish.key, 0)", "- 0"),
+    "a changed piece pays for the line of its name": ("len(told) == 1", "False"),
+    "a rule is left out for a sentence that nobody needs": ("said if text.explains([wish]) else 0", "said"),
     "other pieces are left out in silence": ("[line, *(wish.key for wish in left)]", "[line]"),
     "a name can pass for two": ("""f'"{escape(key)}"' for""", "key for"),
     "one long name keeps out the others": ("key=lambda key: self.size(_names([key]))", "key=len, reverse=True"),

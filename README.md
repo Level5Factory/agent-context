@@ -69,13 +69,15 @@ Without `--text` it prints an answer as JSON: the text, its size, what is in it,
 | `rules` on a source | The agent has to follow these pieces. All others are marked as information. Say it only of a source that nobody else can write to. |
 | `share` on a source | How much of the room it gets, compared with the others. What it does not use, the others get. It is no upper limit: one long piece can take more. |
 | `best` on a source | `first` or `last`: the end of the list where the most useful pieces are |
-| `whole` on a source | These are all that hold now. What the agent got from it before and is not here is called off. Not if it also has a `problem` or a `left_out`, because then nobody knows. |
+| `whole` on a source | These are all that hold now. What the agent got from it before and is not here is called off. So never say it of a search, which brings only what fits the question. Nothing is called off if it also has a `problem` or a `left_out`, because then nobody knows. |
 | `problem` and `left_out` on a source | The agent is told that nobody could look, at each step as long as you say so, or that there is more. So it does not take that for "there is nothing". Both only if there is room for the line, and `complete` says nothing about them. `problems` in the answer always has the first. |
 | `answer` in place of `pieces` | What a tool printed, as it is, if that is JSON with one list of `items` or `entries`, each with an `id` and a `text`. A `problem` and `left_out` beside the list are taken over, and nothing else is. |
 
 The text keeps the order in which you pass the sources and their pieces. If anything in a request is wrong, all of it is refused with the code 2 and a message that says why. `agent-context schema request` and `agent-context schema answer` print the form as JSON Schema.
 
 **An `id` belongs to one passage, for the whole run.** If it comes again with another text, the agent is told that the passage has changed, and drops the old one. So the address of a page is not enough when a search can find another passage of it at the next step, and neither is the place among the finds. Take the address with the heading, or with a hash of the text: `notes/deploy.md#days`. An `id` takes 1 to 300 letters or signs and no space, and occurs once in its source.
+
+**A text is given once**, whatever its ids are: in one source, in two, and in all steps of a run, also with `must`. So it has to make sense without its `id`. If `staging#region` and `production#region` both have the text `eu-west-1`, the agent reads only one of them. For the other, `out` says `same text` and under which name the agent has it, or `given before` if that is its own name.
 
 Pass on all that each source found, up to the size of the whole budget. What one does not need, another can use, and this package makes the last cut.
 

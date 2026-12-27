@@ -30,6 +30,11 @@ def marks(sizes: Lists) -> list[list[tuple[int, int]]]:
     return [[(source, place) for place in range(len(each))] for source, each in enumerate(sizes)]
 
 
+def nothing(sizes: Lists) -> list[list[int]]:
+    """No piece costs more than its size."""
+    return [[0] * len(each) for each in sizes]
+
+
 def as_they_come(sizes: Lists, order: Sequence[tuple[int, int]], room: int) -> Taken:
     taken = []
     for source, place in order:
@@ -71,7 +76,9 @@ def equal(sizes: Lists, room: int, *, pass_on: bool) -> Taken:
 
 
 WAYS: dict[str, Callable[[Lists, int], Taken]] = {
-    "fair queue": lambda sizes, room: fair(sizes, [1] * len(sizes), [0] * len(sizes), room, marks(sizes)),
+    "fair queue": lambda sizes, room: fair(
+        sizes, [1] * len(sizes), [0] * len(sizes), room, marks(sizes), nothing(sizes)
+    ),
     "fair queue, next one counted": next_counted,
     "guides, then memory": partial(one_by_one, first=0),
     "memory, then guides": partial(one_by_one, first=1),

@@ -44,4 +44,4 @@ def test_the_estimates() -> None:
 
 def test_the_cost(capsys: pytest.CaptureFixture[str]) -> None:
     cost.main([sys.executable, "-m", "agent_context"], times=1)
-    assert capsys.readouterr().out.count(" ms") == 8
+    assert capsys.readouterr().out.count(" ms") == 9

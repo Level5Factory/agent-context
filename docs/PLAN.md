@@ -32,9 +32,9 @@ It does not look anything up, keep anything, call a model, shorten or reword a t
 
 ## How it chooses
 
-1. Leave out what the agent has already. A text that two sources have is given once. If it is a rule in one of them, it is given as the rule, and if it must come in one of them, it must come.
+1. Leave out what the agent has already. A text that comes twice is given once. If it is a rule in one place, it is given as the rule, and if it must come in one place, it must come.
 2. Take the pieces that must come, in the order of the request. One that doesn't fit is passed over.
-3. Set room aside for the notes, in this order: each name of what no longer holds, the short ones first, then what is missing, the problem of each source, and how much more there is, if that is news. A note that doesn't fit beside those before it is passed over. Names that have no room come in the next text, and until then the answer is incomplete.
+3. Set room aside for the notes, in this order: each name of what no longer holds, the short ones first, then what is missing, the problem of each source, and how much more there is, if that is news. A note that doesn't fit beside those before it is passed over. Names that have no room are remembered in `seen` and come in the next text, whatever the sources say then. Until then the answer is incomplete.
 4. Share the rest by turns: the next piece always comes from the source that has had the least for its share, starting with the piece that the source finds the most useful. A piece that doesn't fit is passed over, and smaller ones still get their chance. Of a text that two sources have, the first one whose turn comes is taken. This goes on until nothing more fits beside the notes. If no piece at all fits beside the line that there is more, the line gives way.
 5. Write the pieces in the order of the request, and then all notes that fit now.
 
@@ -64,13 +64,13 @@ There is no server for the Model Context Protocol. **Opinion:** its tools are ca
 
 | Measure | How it is taken | Now | Limit |
 | --- | --- | --- | --- |
-| The promises hold | Every step from every state that can be reached, with 2 sources, 3 pieces and 8 budgets. A reader that knows only the texts says what an agent would believe, and that is compared with what holds. A second writer says how the text should look, and that no piece and no note is left out that would fit. | 177 states, 39,648 steps, 0 faults | 0 faults |
+| The promises hold | Every step from every state that can be reached, with 2 sources, 3 pieces and 8 budgets. A reader that knows only the texts says what an agent would believe, and that is compared with what holds. A second writer says how the text should look, and that no piece and no note is left out that would fit. | 468 states, 104,832 steps, 0 faults | 0 faults |
 | They hold in larger cases | 3,200 steps with chance texts, budgets and counts | 0 faults | 0 faults |
-| The checks would notice | 24 faults planted in the code, one at a time | 24 found | All |
+| The checks would notice | 27 faults planted in the code, one at a time | 27 found | All |
 | What it adds to a prompt | [`tests/limits.toml`](../tests/limits.toml), in estimated tokens | 20 for a piece with short names, 36 for the first block, 12 for a later one, 0 if nothing is new | As now |
 | The estimate is on the safe side | [Six real tokenizers](EVIDENCE.md#how-many-tokens-a-text-takes) | At most 1.03 real tokens for each estimated one in 99% of English, code, JSON records, logs, hashes and numbers. Base64 and many other languages take more. | 1.05 |
 | It brings in what is needed | [832 steps with two needs each](EVIDENCE.md#how-to-share-a-budget) | Between no gain with 250 tokens and 7.8 points with 2,000, against the better tool first and then the other | Better than one after another |
-| It is quick | 200 pieces of 700 characters from two sources, a budget of 20,000 tokens, on one core: [`bench/cost.py`](EVIDENCE.md#what-one-use-costs) | 44 ms. If hundreds of pieces must come and don't all fit, it can take seconds. | 100 ms |
+| It is quick | 200 pieces of 700 characters from two sources, a budget of 20,000 tokens, on one core: [`bench/cost.py`](EVIDENCE.md#what-one-use-costs) | 45 ms | 100 ms |
 | It is cheap to use where an agent runs | A cloud container with 4 cores: [one call of the command](EVIDENCE.md#what-one-use-costs) with 50 pieces of 100 words, and installing it | 66 ms and 22 MB of memory. 1.2 seconds and 320 KB. | 100 ms, 5 seconds |
 | **An agent does better work with it** | Same tasks in three ways, solved or not, and tokens for each solved task: with this package, with one source after another until the budget is full, and with everything in the prompt | **Not measured** | Better than one after another |
 | **A stranger can use it** | Someone new follows the README | Three AI agents that knew nothing of it did so: the example worked at once, and two built a loop of ten steps with it. Each had to find out things by trying, which the README says now. **No person has tried it.** | Ten minutes, no question |

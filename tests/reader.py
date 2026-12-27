@@ -13,7 +13,8 @@ from typing import Any
 
 FIRST = re.compile(r"<context((?:-\d+)?)>\n")
 OPENING = re.compile(r'<(rule|info)((?:-\d+)?) id="([^"]*)"( now="changed")?>\n')
-NOTES = ("What stands in ", "No longer holds: ", "Needed here, ", "Could not look ", "There is more: ")
+LAST = "There is more: "
+NOTES = ("What stands in ", "No longer holds: ", "Needed here, ", "Could not look ", LAST)
 Count = Callable[[str], int]
 
 
@@ -22,6 +23,7 @@ class Agent:
     beliefs: dict[str, tuple[str, str]] = field(default_factory=dict)  # by source/id: the kind and the text
     knows: str = ""  # the tag of which it was told what it means
     more: tuple[str, ...] = ()  # what it was told last about what is left, and the pieces that were meant
+    late: frozenset[str] = frozenset()  # what it believes, and what has ended without a word to it
 
     def read(self, block: str) -> tuple[list[tuple[str, str, str]], list[str]]:
         """The pieces in a block, each with its name, kind and text, and the other lines.  It believes them."""
@@ -183,8 +185,9 @@ def step(
     assert left_out == writer.left(packed.given), "what has no room is another"
     unsaid = _notes_as_they_should_be(writer, packed, lines, budget, count, adds_up)
     _nothing_that_fits_is_left(writer, packed, lines, budget, count, adds_up)
-    if not any(line.startswith("There is more: ") for line in unsaid):
+    if not any(line.startswith(LAST) for line in unsaid):
         agent.more = writer.more(packed.given)
+    agent.late = frozenset(old)
     return packed
 
 
@@ -225,28 +228,44 @@ def _nothing_that_fits_is_left(
         name for name in new if holds[name][0].rules or not any(holds[same][0].rules for same in writer.same(name))
     ]
     needed = {same for name in new if holds[name][1].must for same in writer.same(name)}
-    empty = count(writer.framed(""))
     slack = 0 if adds_up else 4  # such a count can round, once for each part that is counted
-    taken = (packed.size or empty) + slack
-    if lines and lines[-1].startswith("There is more: ") and needed.issuperset(given):  # a piece could take its place
-        notes = [line for line in writer.notes(given)[:-1] if line in lines]
-        taken = count(writer.block(given, packed.ended, notes) or writer.framed("")) + slack
+    said = [line for line in writer.notes(given) if line in lines]
+    first = [name for name in given if name in needed]
+    blocks = [said]
+    if said and said[-1].startswith(LAST) and len(first) == len(given):
+        blocks.append(said[:-1])  # a piece could take the place of the last line
     for name in writer.left(given):
         if name in wanted and name in needed:
             sooner = [each for each in wanted[: wanted.index(name)] if each in needed and each in given]
             assert count(writer.block([*sooner, name])) > budget, f"there was room for {name}, which must come"
         elif name in wanted:
-            size = count(writer.block([name])) - empty
-            if writer.said([name]) and writer.said(given):
-                size -= count(writer.framed(writer.said(given))) - empty
-            if name in packed.ended:  # it would take the place of its name
-                size -= count(writer.framed(f'"{html.escape(name)}", ')) - empty
-            fits = taken + size <= budget
-            if fits and not adds_up:
-                together = [each for each in holds if each == name or each in given]
-                notes = [line for line in writer.notes(given) if line in lines]
-                fits = count(writer.block(together, [each for each in packed.ended if each != name], notes)) <= budget
-            assert not fits, f"{name} would have fitted"
+            ended = [each for each in packed.ended if each != name]
+            together = [each for each in holds if each == name or each in given]
+            for notes in blocks:
+                fits = count(writer.block(together, ended, notes)) + slack <= budget
+                assert not fits, f"{name} would have fitted beside {notes}"
+
+    unsaid = [line for line in writer.notes(given) if line not in lines]
+    if adds_up and unsaid and unsaid[-1].startswith(LAST):
+        told, notes = _first_notes(writer, first, budget, count)
+        for name in wanted if notes and notes[-1].startswith(LAST) else []:
+            ended = [each for each in told if each != name]
+            together = [each for each in holds if each == name or each in first]
+            fits = name not in needed and count(writer.block(together, ended, notes)) <= budget
+            assert not fits, f"the last line gave way, but {name} would have fitted beside it"
+
+
+def _first_notes(writer: Writer, given: Sequence[str], budget: int, count: Count) -> tuple[list[str], list[str]]:
+    """What the text would say beside the pieces that must come, if there were no others."""
+    told: list[str] = []
+    for name in sorted({*writer.ending()} - {*given}, key=lambda name: count(writer.block([], [name]))):
+        if count(writer.block(given, [*told, name])) <= budget:
+            told.append(name)
+    notes: list[str] = []
+    for line in writer.notes(given):
+        if count(writer.block(given, told, [*notes, line])) <= budget:
+            notes.append(line)
+    return told, notes
 
 
 def named(sources: Sequence[Any]) -> dict[str, tuple[Any, Any]]:
@@ -270,6 +289,8 @@ def _still(name: str, agent: Agent, sources: Sequence[Any]) -> bool:
     if name in holds:
         source, piece = holds[name]
         return _has(agent, name, ("rule" if source.rules else "info",), piece.text)
+    if name in agent.late:
+        return False
     for source in sources:
         if name.startswith(f"{source.name}/"):
             return not source.whole or bool(source.problem) or source.left_out > 0

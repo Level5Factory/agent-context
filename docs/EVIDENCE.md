@@ -49,14 +49,15 @@ A budget needs a count, and each vendor cuts a text in its own way. So the calle
 
 ## Whether the promises hold
 
-What an agent believes depends on all blocks it has read, so single examples say little. The tests go through every state that can be reached in a small world: two sources with three pieces, texts that change, end or try to close their own tag, a source that is down, and eight budgets. There are 177 states and 39,648 steps from them, and then nothing new comes, so this covers sessions of any length in that world. Two states count as one if only the order differs in which the agent learned things. With that order kept apart there are 1,518 states and 340,032 steps, which was run once and found no fault either.
+What an agent believes depends on all blocks it has read, so single examples say little. The tests go through every state that can be reached in a small world: two sources with three pieces, texts that change, end or try to close their own tag, a source that is down, and eight budgets. There are 468 states and 104,832 steps from them, and then nothing new comes, so this covers sessions of any length in that world. Two states count as one if only the order differs in which the agent learned things. With that order kept apart there are 5,835 states and 1,307,040 steps, which was run once and found no fault either.
 
-A reader that shares no code with the package says after each step what an agent would believe. A second writer says what the text should be, and that no piece and no note was left out that would have fitted. Both are as good as the questions they ask, and twice they asked too few:
+A reader that shares no code with the package says after each step what an agent would believe. A second writer says what the text should be, and that no piece and no note was left out that would have fitted. Both are as good as the questions they ask, and three times they asked too few:
 
 - **The reader alone** found a piece that was called missing although the agent had its text under another name, which reading the code had not shown. It could not see that a long list of names that no longer hold kept out a rule that had to come. AI agents that knew nothing of the project and tried to break it found that, and the writer was added.
 - **The first writer** allowed for too much. A second round of such agents found that a source could take a text away from another with a longer copy that had no room itself, that a piece could be kept out for good by the line that says that there is more, and that one long name silenced all notes after it. So the rule for choosing was written anew, and the writer now asks whether each single piece and note would have fitted.
+- **Both** asked only what the sources say now. A fresh reviewer, an AI agent too, found a passage that changed while there was no room to say so, and that the next search didn't bring again. The package forgot it, and called the answer complete. Now `seen` keeps such names, and the reader remembers what it has seen end.
 
-Twenty-four faults planted in the code, one at a time, are all found. The second round had also planted five that no test noticed, and they are noticed now.
+Twenty-seven faults planted in the code, one at a time, are all found. The second round had also planted five that no test noticed, and they are noticed now.
 
 **Limits.** It shows nothing about larger worlds. For those, 3,200 steps with chance texts found no fault, and neither did 160,000 others that were run once. That is weaker. Whose turn it is when the room is shared is tested apart, in small cases. With a count that rounds each text, a piece that would only just have fitted can be left out, for a few tokens. And an agent that believes exactly what it reads is an ideal: how a real model takes "no longer holds" is not tested.
 
@@ -67,13 +68,13 @@ Twenty-four faults planted in the code, one at a time, are all found. The second
 | Pieces of 100 words | The command | From Python |
 | --- | --- | --- |
 | 10 | 58 ms | 0.9 ms |
-| 50 | 66 ms | 8.8 ms |
-| 500 | 136 ms | 77 ms |
+| 50 | 66 ms | 8.9 ms |
+| 500 | 137 ms | 79 ms |
 
 - **Starting Python** alone takes 16 of these milliseconds, and loading this package about 40. A program in Python that calls the function pays that once.
 - **Memory:** the command took 22 MB at most.
 - **Installing** from a clone took 1.2 seconds with an empty cache, and 320 KB. That was timed once by hand, and the network is not in it.
-- **What costs more:** hundreds of pieces that must come and don't all fit. Each is tried by itself, so 200 of them, of which half fitted, took a second. The answer is then incomplete in any case.
+- **Many pieces that must come and don't all fit** take 0.3 seconds from Python, for 1,000 of 100 words of which half fit.
 
 ## Adding or rewriting
 

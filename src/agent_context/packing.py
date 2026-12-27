@@ -28,6 +28,7 @@ LESS = "left out"  # what it was told last about what was left out
 _LONGEST = 200  # letters of a problem that the agent is told
 _RULE, _INFO = "r", "i"
 _MANY = 5  # names of what is missing, before the rest is only counted
+_LATE = "-"  # before the mark of a text that holds no more, as long as the agent has not been told
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -84,8 +85,10 @@ def pack(
     if budget < 1:
         raise Wrong(f"the budget is {budget}, and has to be 1 or more")
     count = functools.cache(count)  # the same text comes more than once
-    has = dict(seen or {})
-    gone = set(_gone(known, has))
+    has = {key: mark.removeprefix(_LATE) for key, mark in (seen or {}).items()}
+    now = {_key(source, piece) for source, piece in _each(known)}
+    late = {key for key, mark in (seen or {}).items() if mark.startswith(_LATE)}
+    gone = {*_gone(known, has), *(late - now)}
     wishes, out = _sorted_out(known, {key: mark for key, mark in has.items() if key not in gone})
     # Of these the agent has the new text under another name, so only the old one has to end.
     gone |= {key for left in out if left.why == "same text" and (key := f"{left.source}/{left.id}") in has}
@@ -104,9 +107,11 @@ def pack(
             out.append(_left(known, wish, "same text", same) if same else _left(known, wish, "no room"))
     order = {_key(source, piece): place for place, (source, piece) in enumerate(_each(known))}
     out.sort(key=lambda each: order[f"{each.source}/{each.id}"])
-    told = text.ended(picked, kept)  # it is told the others the next time
-    gone = set(told)
-    has = {key: has[key] for key in has if key not in gone} | given
+    told, ended = text.ended(picked, kept), text.ended(picked, range(text.notes))
+    has |= {key: _LATE + has[key] for key in ended}  # it is told the others the next time, whatever that brings
+    for key in told:
+        del has[key]
+    has |= given
     if text.explains(picked):
         has[ABOUT] = text.info
     if text.last in kept:
@@ -114,8 +119,7 @@ def pack(
     return Packed(
         text=written,
         size=count(written) if written else 0,
-        complete=told == text.ended(picked, range(text.notes))
-        and not any(each.must and each.why == "no room" for each in out),
+        complete=told == ended and not any(each.must and each.why == "no room" for each in out),
         given=tuple(given),
         out=tuple(out),
         ended=told,
@@ -128,54 +132,48 @@ def _choice(sources: Sequence[Source], wishes: Sequence[_Wish], text: "_Text") -
     """The pieces that must come, as many as fit, and then those of each source for its share."""
     wanted = _rather_rules(wishes)
     must = {mark for wish in wishes if wish.piece.must for mark in (wish.mark, wish.as_rule)}
-    needed = _fitting([wish for wish in wanted if wish.mark in must], text)
+    needed = _filled([], [[wish for wish in wanted if wish.mark in must]], [1], [0], (), text)
     notes = text.fitting(needed)
-    if not text.less(needed)[0]:  # if there is more to say later on, that can wait
-        notes -= {text.last}
-    sizes = {wish.key: text.size(text.shown(wish)) for wish in wanted}
-    for key in sizes.keys() & set(text.ended(needed, notes)):  # a changed piece takes the place of its name
-        sizes[key] -= text.size(_names([key, ""])) - text.size(_names([""]))
-    waiting = others = sorted((wish for wish in wanted if wish.mark not in must), key=lambda wish: wish.rank)
-    picked = needed
-    while waiting:
-        room = text.room(picked, notes)
-        if explains := text.explains(waiting) and not text.explains(picked):
-            room -= text.size(text.said)
-        lists: list[list[_Wish]] = [[] for _ in sources]
-        had = [0] * len(sources)
-        for wish in waiting:
-            lists[wish.source].append(wish)
-        for wish in picked:
-            had[wish.source] += sizes[wish.key]
-        lengths = [[sizes[wish.key] for wish in each] for each in lists]
+    others: list[list[_Wish]] = [[] for _ in sources]
+    for wish in sorted(wanted, key=lambda wish: wish.rank):
+        if wish.mark not in must:
+            others[wish.source].append(wish)
+    shares = [source.share for source in sources]
+    had = [sum(text.size(text.shown(wish)) for wish in needed if wish.source == at) for at in range(len(sources))]
+    picked = _filled(needed, others, shares, had, notes, text)
+    if picked == needed and text.last in notes:  # a piece says more than that there is one
+        picked = _filled(needed, others, shares, had, notes - {text.last}, text)
+    return picked
+
+
+def _filled(
+    picked: list[_Wish],
+    lists: Sequence[Sequence[_Wish]],
+    shares: Sequence[float],
+    had: Sequence[int],
+    notes: Collection[int],
+    text: "_Text",
+) -> list[_Wish]:
+    """These pieces, and as many from the lists as fit beside them and the notes, by turns."""
+    had, too_much = list(had), ""
+    while True:
+        known = {wish.mark for wish in picked}
+        lists = [[wish for wish in each if wish.mark not in known and wish.key != too_much] for each in lists]
+        told, waiting = text.ended(picked, notes), {wish.key for each in lists for wish in each}
+        saved = {key: text.saved(key, len(told) == 1) for key in told if key in waiting}
+        sizes = [[text.size(text.shown(wish)) - saved.get(wish.key, 0) for wish in each] for each in lists]
+        said = 0 if text.explains(picked) else text.size(text.said)
+        first = [[said if text.explains([wish]) else 0 for wish in each] for each in lists]
         marks = [[wish.mark for wish in each] for each in lists]
-        turns = fair(lengths, [source.share for source in sources], had, room, marks)
-        if more := [lists[source][place] for source, place in turns]:
-            too_much = None
-            while more and not text.fits([*picked, *more], notes):  # a count doesn't have to add up
-                too_much = more.pop()
-            picked = [*picked, *more]
-            known = {wish.mark for wish in picked}
-            waiting = [wish for wish in waiting if wish.mark not in known and wish is not too_much]
-        elif text.last in notes and picked == needed:
-            notes -= {text.last}  # a piece says more than that there is one
-            waiting = others
-        elif explains:
-            waiting = [wish for wish in waiting if sources[wish.source].rules]
-        else:
-            break
-    return picked
-
-
-def _fitting(needed: Sequence[_Wish], text: "_Text") -> list[_Wish]:
-    """All of them, or if they don't fit, one after the other.  One that doesn't fit is passed over."""
-    if text.fits(every := _once(needed), ()):
-        return every
-    picked: list[_Wish] = []
-    for wish in needed:
-        if all(wish.mark != other.mark for other in picked) and text.fits([*picked, wish], ()):
-            picked.append(wish)
-    return picked
+        turns = fair(sizes, shares, had, text.room(picked, notes), marks, first)
+        if not turns:
+            return picked
+        while turns and not text.fits([*picked, *(lists[at][place] for at, place in turns)], notes):
+            at, place = turns.pop()  # a count doesn't have to add up
+            too_much = lists[at][place].key
+        for at, place in turns:
+            picked = [*picked, lists[at][place]]
+            had[at] += sizes[at][place]
 
 
 class _Text:
@@ -241,6 +239,10 @@ class _Text:
         """What a part adds to a block.  A count can take something for each text, so the part is not counted alone."""
         return self._count(self._framed(part)) - self._count(self._framed(""))
 
+    def saved(self, key: str, alone: bool) -> int:
+        """What a changed piece saves, because it takes the place of its name, or of the whole line if that is alone."""
+        return self.size(_ended([key])) if alone else self.size(_names([key, ""])) - self.size(_names([""]))
+
     def fitting(self, picked: Sequence[_Wish]) -> set[int]:
         """The notes that fit beside these pieces, the most important first.  One that doesn't is passed over."""
         if self.fits(picked, range(self.notes)):
@@ -276,7 +278,7 @@ class _Text:
 
     def _lines(self, picked: Sequence[_Wish], notes: Collection[int]) -> Iterator[str]:
         if ended := self.ended(picked, notes):
-            yield f"No longer holds: {_names(ended)}.\n"
+            yield _ended(ended)
         others = (_needed([wish.key for wish in self._left(picked) if wish.piece.must]), *self._problems, "")
         yield from (line for number, line in enumerate(others, len(self._ending)) if number in notes)
         if self.last in notes:
@@ -356,6 +358,10 @@ def _unused(texts: Sequence[str]) -> str:
         found.lower() for text in texts for found in re.findall(r"(?i)<\s*(?:/\s*)?(?:context|rule|info)([-\w]*)", text)
     }
     return next(mark for mark in ("", *(f"-{number}" for number in range(2, len(used) + 3))) if mark not in used)
+
+
+def _ended(names: Sequence[str]) -> str:
+    return f"No longer holds: {_names(names)}.\n"
 
 
 def _needed(missing: Sequence[str]) -> str:

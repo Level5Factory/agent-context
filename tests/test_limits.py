@@ -2,6 +2,7 @@
 
 import time
 import tomllib
+from itertools import product
 from pathlib import Path
 
 from agent_context.packing import pack
@@ -11,8 +12,9 @@ from agent_context.tokens import estimate
 LIMITS = tomllib.loads((Path(__file__).parent / "limits.toml").read_text("utf-8"))
 
 
-def notes(first: int, last: int) -> Source:
-    return Source(name="notes", pieces=tuple(Piece(id=f"n{at}", text=f"text {at}") for at in range(first, last)))
+def notes(first: int, last: int, must: bool = False) -> Source:
+    pieces = tuple(Piece(id=f"n{at}", text=f"text {at}", must=must) for at in range(first, last))
+    return Source(name="notes", pieces=pieces)
 
 
 def test_tokens() -> None:
@@ -29,7 +31,7 @@ def test_tokens() -> None:
 
 
 def test_calls() -> None:
-    for number in (10, 1000):
+    for number, must in product((10, 1000), (False, True)):
         calls = 0
 
         def count(text: str) -> int:
@@ -37,7 +39,7 @@ def test_calls() -> None:
             calls += 1
             return estimate(text)
 
-        packed = pack([notes(0, number)], number * 15, count=count)
+        packed = pack([notes(0, number, must=must)], number * 15, count=count)
         assert 0 < len(packed.given) < number
         assert calls <= LIMITS["calls"]["counts for each piece"] * number + LIMITS["calls"]["counts beside"]
 

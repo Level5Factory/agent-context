@@ -13,7 +13,7 @@ def test_every_small_case() -> None:
     for sizes in product(LISTS, repeat=2):
         for shares, had, room in product(((1, 1), (2, 1), (1, 2)), ((0, 0), (0, 3)), (0, 1, 3, 5, 7, 20)):
             cases += 1
-            taken = fair(sizes, shares, had, room, texts)
+            taken = fair(sizes, shares, had, room, texts, [[0] * 3] * 2)
             assert len(set(taken)) == len(taken)
             for source in (0, 1):
                 places = [place for each, place in taken if each == source]
@@ -44,9 +44,21 @@ def test_a_text_that_two_sources_have_is_taken_once() -> None:
                 cases += 1
                 lists = [left, right]
                 lengths = [[sizes["abc".index(text)] for text in each] for each in lists]
-                taken = [lists[source][place] for source, place in fair(lengths, [1, 1], had, room, lists)]
+                taken = [
+                    lists[source][place] for source, place in fair(lengths, [1, 1], had, room, lists, [[0] * 3] * 2)
+                ]
                 assert len(set(taken)) == len(taken)
                 used = sum(sizes["abc".index(text)] for text in taken)
                 assert used <= room
                 assert all(used + sizes["abc".index(text)] > room for text in {*left, *right} - {*taken})
     assert cases > 10_000
+
+
+def test_what_the_first_piece_of_a_kind_costs_is_paid_once() -> None:
+    def taken(room: int) -> list[tuple[int, int]]:
+        return fair([[2, 2], [4, 4]], [1, 1], [0, 0], room, [["a", "b"], ["c", "d"]], [[3, 3], [0, 0]])
+
+    assert taken(4) == [(1, 0)], "a piece without that cost still fits"
+    assert taken(5) == [(0, 0)]
+    assert taken(10) == [(0, 0), (1, 0)] and taken(11) == [(0, 0), (1, 0), (0, 1)]
+    assert taken(15) == [(0, 0), (1, 0), (0, 1), (1, 1)], "it doesn't count for the share"

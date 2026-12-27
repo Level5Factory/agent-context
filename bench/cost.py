@@ -16,10 +16,13 @@ from typing import Any
 from agent_context.wire import reply
 
 
-def request(pieces: int, budget: int, letters: int = 530) -> str:
+def request(pieces: int, budget: int, letters: int = 530, must: bool = False) -> str:
     text = "some words about it. " * (letters // 21)
     sources = [
-        {"name": name, "pieces": [{"id": f"p{at}", "text": f"{name} {at} {text}"} for at in range(pieces // 2)]}
+        {
+            "name": name,
+            "pieces": [{"id": f"p{at}", "text": f"{name} {at} {text}", "must": must} for at in range(pieces // 2)],
+        }
         for name in ("one", "other")
     ]
     return json.dumps({"budget": budget, "sources": sources})
@@ -46,6 +49,8 @@ def main(command: Sequence[str], times: int = 15) -> None:
         print(f"{pieces:3} pieces, the command  ", timed(start, times))
         print(f"{pieces:3} pieces, from Python  ", timed(lambda given=given: reply(given), times))  # type: ignore[misc]
     print("200 pieces of 700 letters", timed(lambda: reply(request(200, 20_000, 700)), times), "from Python")
+    half = reply(request(1000, 10**9))["size"] // 2
+    print("1000 that must come, half", timed(lambda: reply(request(1000, half, must=True)), times), "from Python")
     if sys.platform == "linux":  # others have no such count, or count in other units
         import resource
 

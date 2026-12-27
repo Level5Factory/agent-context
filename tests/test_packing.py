@@ -137,6 +137,14 @@ def test_a_piece_goes_before_the_line_that_there_is_one() -> None:
     assert "There is more: 8 from memory." in packed.text
 
 
+def test_a_rule_goes_beside_the_line_that_there_is_more() -> None:
+    guides = Source(name="guides", rules=True, pieces=(Piece(id="a.md", text="Ask first."),), left_out=3)
+    beside = pack([guides, Source(name="memory", left_out=1)], 1000)
+    packed = pack([Source(name="memory", pieces=MEMORY.pieces[:1]), guides], beside.size)
+    assert packed.given == ("guides/a.md",), "the other would need the sentence about information too"
+    assert "There is more: 1 from memory, 3 from guides." in packed.text
+
+
 def test_a_changed_piece_takes_the_place_of_its_name() -> None:
     def page(text: str) -> list[Source]:
         return [Source(name="web", pieces=(Piece(id=f"https://example.org/{'path/' * 30}", text=text),))]
@@ -144,6 +152,8 @@ def test_a_changed_piece_takes_the_place_of_its_name() -> None:
     seen = pack(page("Deploys happen on Tuesday."), 1000).seen
     whole = pack(page("Deploys happen on Monday."), 1000, seen=seen)
     assert pack(page("Deploys happen on Monday."), whole.size, seen=seen) == whole and len(whole.given) == 1
+    beside = pack([*page("Deploys happen on Monday."), many("memory", 1, words=200)], whole.size, seen=seen)
+    assert beside.text == whole.text, "and of the whole line, if that is the only name in it"
 
 
 def test_a_long_name_or_problem_keeps_out_no_other_note() -> None:
@@ -197,6 +207,20 @@ def test_it_is_said_again_if_something_else_was_left_out() -> None:
     assert pack(search("b.md"), 60, seen=second.seen).text == ""
 
 
+def test_what_there_was_no_room_to_say_is_not_forgotten() -> None:
+    first = pack([MEMORY], 1000)
+    changed = Source(name="memory", pieces=(Piece(id="day", text="Deploys happen on Monday. " * 20), MEMORY.pieces[1]))
+    late = pack([changed], 5, seen=first.seen)
+    assert (late.text, late.ended, late.complete) == ("", (), False)
+    for source in (Source(name="memory"), Source(name="memory", problem="it is down"), Source(name="wiki"), changed):
+        told = pack([source], 60, seen=late.seen)
+        assert told.ended == ("memory/day",) and told.complete, "whatever the sources say now"
+        assert "memory/day" not in told.seen
+    again = pack([MEMORY], 60, seen=late.seen)
+    assert (again.text, again.complete) == ("", True), "but the old text can come back, and holds again"
+    assert again.seen["memory/day"] == first.seen["memory/day"]
+
+
 def test_nothing_ends_if_the_source_did_not_give_all() -> None:
     seen = pack([MEMORY], 1000).seen
     for source in (
@@ -229,8 +253,11 @@ def test_a_count_that_does_not_add_up() -> None:
         return len(text) // 4
 
     for budget in range(100, 400):
-        given = pack([many("a", 20)], budget, count=count).given
-        assert given == tuple(f"a/p{place}" for place in range(len(given))), "the best stays"
+        for words in (3, 20):
+            packed = pack([many("a", 20, words)], budget, count=count)
+            given = packed.given
+            assert given == tuple(f"a/p{place}" for place in range(len(given))), "the best stays"
+            assert len(given) == 20 or budget - packed.size < 40, "no room is left for another"
         both = pack([many("a", 20), many("b", 20)], budget, count=count).given
         assert abs(2 * sum(key.startswith("a/") for key in both) - len(both)) <= 1, "and each gets its share"
 

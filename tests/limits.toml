@@ -11,7 +11,7 @@
 "nothing new" = 0
 
 [calls]
-# How often the caller's count is asked, because it may be slow.  This is for pieces that are new, if their counts add up
-# and all that must come fits.  A piece that has changed or ended takes up to two more, for its name.
+# How often the caller's count is asked, because it may be slow.  This is for pieces that are new, if their counts add up.
+# A piece that has changed or ended takes up to two more, for its name.
 "counts for each piece" = 1
 "counts beside" = 12
